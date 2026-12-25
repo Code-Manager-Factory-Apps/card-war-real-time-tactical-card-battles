@@ -80,13 +80,13 @@ export function bind(field, v, send) {
 
   function nearest(clientX, clientY) {
     const point = worldAt(clientX, clientY);
-    const radius = HIT_PX / cam.z;
-    const maxDist = radius * radius;
+    const minimum = HIT_PX / (2 * cam.z);
     let best = null;
-    let bestDist = maxDist;
+    let bestDist = Infinity;
     for (const unit of livingUnits()) {
       const dx = unit.x - point.x;
       const dy = unit.y - point.y;
+      if (Math.abs(dx) > Math.max(54, minimum) || Math.abs(dy) > Math.max(34, minimum)) continue;
       const d = dx * dx + dy * dy;
       if (d <= bestDist) {
         bestDist = d;
@@ -115,11 +115,11 @@ export function bind(field, v, send) {
     const a = active[0];
     const b = active[1];
     const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const { rect } = size();
     pinch = {
       ids: [a.id, b.id],
       distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
-      midpoint,
-      world: worldAt(midpoint.x, midpoint.y),
+      world: worldAt(midpoint.x + rect.left, midpoint.y + rect.top),
     };
     gesture = null;
     suppressUntil = Infinity;
@@ -135,7 +135,6 @@ export function bind(field, v, send) {
     cam.z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.z * distance / pinch.distance));
     pinCenter(midpoint, pinch.world);
     pinch.distance = distance;
-    pinch.world = worldAt(midpoint.x, midpoint.y);
   }
 
   function onPointerDown(event) {
@@ -174,7 +173,7 @@ export function bind(field, v, send) {
     const dx = point.x - gesture.startX;
     const dy = point.y - gesture.startY;
     if (!gesture.dragged && Math.hypot(dx, dy) >= DRAG_PX) gesture.dragged = true;
-    if (gesture.dragged && !gesture.unit) {
+    if (gesture.dragged && gesture.unit?.side !== 'blue') {
       cam.x -= (point.x - gesture.lastX) / cam.z;
       cam.y -= (point.y - gesture.lastY) / cam.z;
       clampCamera();
@@ -216,7 +215,7 @@ export function bind(field, v, send) {
     if (hit) {
       if (hit.side === 'blue') {
         send('select', hit.id);
-        focus(hit);
+        if (68 * cam.z < HIT_PX) focus(hit);
       } else if (v.selected && hit.side === 'red') send('enemy', hit.id);
     } else if (v.selected) send('move', worldAt(event.clientX, event.clientY));
   }

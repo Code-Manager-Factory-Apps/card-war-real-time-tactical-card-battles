@@ -5,13 +5,8 @@ const mapCache = new Map();
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function riverX(T) {
-  return T?.river && Number.isFinite(T.river.x) ? T.river.x : 600;
-}
-
-function riverWidth(T) {
-  return T?.river && Number.isFinite(T.river.width) ? T.river.width : 64;
-}
+const RIVER_WIDTH = 72;
+const FORD_HEIGHT = 112;
 
 function inCircle(x, y, item) {
   return item && Number.isFinite(item[0]) && Number.isFinite(item[1]) && Number.isFinite(item[2]) &&
@@ -39,10 +34,10 @@ function onRoad(T, x, y) {
 
 /** Return the gameplay surface at a world coordinate. */
 export function ground(T, x, y) {
-  const rx = riverX(T);
+  const rx = T?.river;
   const river = T?.river;
-  const halfWidth = riverWidth(T) / 2;
-  const ford = (T?.fords || []).find((entry) => Math.abs(y - entry[0]) <= (entry[1] || 120) / 2);
+  const halfWidth = RIVER_WIDTH / 2;
+  const ford = (T?.fords || []).some(fy => Math.abs(y - fy) <= FORD_HEIGHT / 2);
 
   // Fords are the only traversable part of the river and override its water.
   if (river && Math.abs(x - rx) <= halfWidth && ford) return 'ford';
@@ -55,9 +50,9 @@ export function ground(T, x, y) {
 }
 
 function fordCenter(T, y) {
-  const entries = (T?.fords || []).filter((f) => Number.isFinite(f[0]));
+  const entries = (T?.fords || []).filter(Number.isFinite);
   if (!entries.length) return null;
-  return entries.reduce((best, f) => Math.abs(f[0] - y) < Math.abs(best[0] - y) ? f : best)[0];
+  return entries.reduce((best, f) => Math.abs(f - y) < Math.abs(best - y) ? f : best);
 }
 
 function endpointSafe(T, p) {
@@ -85,8 +80,8 @@ export function route(T, a, b) {
   if (!endpointSafe(T, a) || !endpointSafe(T, b)) return [];
   if (!T?.river) return [{ x: b.x, y: b.y }];
 
-  const rx = riverX(T);
-  const half = riverWidth(T) / 2;
+  const rx = T?.river;
+  const half = RIVER_WIDTH / 2;
   const ax = a.x - rx;
   const bx = b.x - rx;
   const aInRiver = Math.abs(ax) <= half;
@@ -96,24 +91,21 @@ export function route(T, a, b) {
   if (!aInRiver && !bInRiver && Math.sign(ax) === Math.sign(bx)) {
     return [{ x: b.x, y: b.y }];
   }
+  const end = { x: b.x, y: b.y };
+  const entryY = fordCenter(T, aInRiver ? a.y : bInRiver ? b.y : (a.y + b.y) / 2);
+  if (entryY === null) return [];
+  // Allow for the engine's 10-unit waypoint arrival tolerance.
+  const bank = (side, y) => ({ x: rx + Math.sign(side) * (half + 16), y });
   if (aInRiver && bInRiver) {
-    const startFord = (T.fords || []).some((f) => Math.abs(a.y - f[0]) <= (f[1] || 120) / 2);
-    const endFord = (T.fords || []).some((f) => Math.abs(b.y - f[0]) <= (f[1] || 120) / 2);
-    return startFord && endFord && Math.abs(a.y - b.y) <= 120 ? [{ x: b.x, y: b.y }] : [];
+    const exitY = fordCenter(T, b.y);
+    if (entryY === exitY) return [end];
+    const side = ax + bx || 1;
+    return [bank(side, entryY), bank(side, exitY), end];
   }
-
-  const y = fordCenter(T, (a.y + b.y) / 2);
-  if (y === null) return [];
-  // The chosen ford is a continuous 120-unit safe corridor through the river.
-  if (Math.abs(a.y - y) > 60 && aInRiver) return [];
-  if (Math.abs(b.y - y) > 60 && bInRiver) return [];
-  const crossing = { x: rx, y };
-  if (aInRiver) {
-    const side = Math.sign(b.x - rx) || (ax < 0 ? -1 : 1);
-    const exit = { x: rx + side * (half + 1), y };
-    return [exit, { x: b.x, y: b.y }];
-  }
-  return [crossing, { x: b.x, y: b.y }];
+  const path = [];
+  if (!aInRiver) path.push(bank(ax, entryY));
+  if (!bInRiver) path.push(bank(bx, entryY));
+  return [...path, end];
 }
 
 function hashString(value) {
@@ -172,22 +164,22 @@ function paintHills(ctx, T) {
     ctx.save();
     ctx.translate(x, y);
     ctx.fillStyle = 'rgba(50,66,51,.18)';
-    ctx.beginPath(); ctx.ellipse(4, 7, r * 1.06, r * .79, -.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(4, 7, r * 1.06, r, -.2, 0, Math.PI * 2); ctx.fill();
     const grad = ctx.createRadialGradient(-r * .26, -r * .35, r * .05, 0, 0, r);
     grad.addColorStop(0, '#d4cc91'); grad.addColorStop(.52, '#b8bc7f'); grad.addColorStop(1, '#849b68');
     ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.ellipse(0, 0, r, r * .74, -.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r, -.12, 0, Math.PI * 2); ctx.fill();
     // Fine broken contour hatching follows each relief ring.
     for (let ring = .28; ring < .94; ring += .17) {
       ctx.strokeStyle = ring < .6 ? 'rgba(82,96,60,.40)' : 'rgba(248,232,174,.48)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(-r * .08, -r * .11, r * ring, r * ring * .69, -.12, .18, Math.PI * 1.82);
+      ctx.ellipse(-r * .08, -r * .11, r * ring, r * ring * .9, -.12, .18, Math.PI * 1.82);
       ctx.stroke();
       for (let k = 0; k < 15; k++) {
         const a = (k / 15) * Math.PI * 1.65 + .2;
         const px = Math.cos(a) * r * ring * .94;
-        const py = Math.sin(a) * r * ring * .64;
+        const py = Math.sin(a) * r * ring * .85;
         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * 4, py + Math.sin(a) * 3); ctx.stroke();
       }
     }
@@ -198,13 +190,13 @@ function paintHills(ctx, T) {
 function paintWoods(ctx, T, rng) {
   for (const [x, y, r] of T?.woods || []) {
     ctx.fillStyle = 'rgba(31,53,40,.26)';
-    ctx.beginPath(); ctx.ellipse(x + 4, y + 7, r * 1.05, r * .76, .1, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     const count = Math.max(18, Math.floor(r * 1.18));
     for (let i = 0; i < count; i++) {
       const angle = rng() * Math.PI * 2;
       const rad = Math.sqrt(rng()) * r * .91;
       const tx = x + Math.cos(angle) * rad;
-      const ty = y + Math.sin(angle) * rad * .72;
+      const ty = y + Math.sin(angle) * rad;
       const crown = 5 + rng() * Math.max(4, r * .12);
       ctx.fillStyle = `rgba(27,48,37,${.16 + rng() * .18})`;
       ctx.beginPath(); ctx.ellipse(tx + crown * .35, ty + crown * .55, crown * 1.12, crown * .72, 0, 0, Math.PI * 2); ctx.fill();
@@ -226,8 +218,8 @@ function strokePolyline(ctx, points, width, color) {
 
 function paintRiver(ctx, T, rng) {
   if (!T?.river) return;
-  const x = riverX(T);
-  const width = riverWidth(T);
+  const x = T?.river;
+  const width = RIVER_WIDTH;
   ctx.fillStyle = 'rgba(48,78,67,.18)';
   ctx.fillRect(x - width / 2 - 6, 0, width + 12, WORLD_H);
   const water = ctx.createLinearGradient(x - width / 2, 0, x + width / 2, 0);
@@ -241,9 +233,8 @@ function paintRiver(ctx, T, rng) {
     ctx.lineWidth = .8 + rng() * 1.5;
     ctx.beginPath(); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + len * .5, yy - 1, xx + len, yy + rng() * 2); ctx.stroke();
   }
-  for (const f of T.fords || []) {
-    const fy = f[0];
-    const height = f[1] || 120;
+  for (const fy of T.fords || []) {
+    const height = FORD_HEIGHT;
     ctx.fillStyle = 'rgba(225,213,155,.92)';
     ctx.fillRect(x - width / 2 - 1, fy - height / 2, width + 2, height);
     ctx.fillStyle = 'rgba(245,231,184,.48)';

@@ -28,7 +28,7 @@ let terrainCanvas = null;
 // Visual-only transient volley effects keyed to simulation time.
 let lastBattle = null;
 let lastSimTime = -1;
-const prevCool = new Map();
+const prevStrike = new Map();
 const volleys = [];
 
 function clamp(val, min, max) {
@@ -71,39 +71,26 @@ function roundRectPath(ctx, x, y, w, h, r) {
 function syncVolleys(s) {
   if (s !== lastBattle || s.time < lastSimTime) {
     lastBattle = s;
-    prevCool.clear();
+    prevStrike.clear();
     volleys.length = 0;
   }
   lastSimTime = s.time;
 
-  const unitMap = new Map();
   for (const u of s.units) {
-    unitMap.set(u.id, u);
-  }
-
-  for (const u of s.units) {
-    if (u.men <= 0) {
-      prevCool.delete(u.id);
-      continue;
-    }
-    const oldCool = prevCool.get(u.id);
-    if (oldCool !== undefined && u.cool > oldCool + 0.12 && u.target) {
-      const t = unitMap.get(u.target);
-      if (t) {
-        volleys.push({
-          fromX: u.x,
-          fromY: u.y,
-          toX: t.x,
-          toY: t.y,
-          facing: u.facing,
-          type: u.type,
-          side: u.side,
-          bornAt: s.time,
-          dur: u.type === 'gun' ? 0.55 : 0.38,
-        });
-      }
-    }
-    prevCool.set(u.id, u.cool);
+    const t = u.lastStrike;
+    if (!t || prevStrike.get(u.id) === t) continue;
+    prevStrike.set(u.id, t);
+    volleys.push({
+      fromX: u.x,
+      fromY: u.y,
+      toX: t.x,
+      toY: t.y,
+      facing: u.facing,
+      type: u.type,
+      side: u.side,
+      bornAt: s.time,
+      dur: u.type === 'gun' ? 0.55 : 0.38,
+    });
   }
 
   for (let i = volleys.length - 1; i >= 0; i--) {

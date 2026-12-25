@@ -240,11 +240,11 @@ export function mount(v, send) {
         dockEl.innerHTML = `
           <div class="hud-dock-bar is-empty">
             <div class="hud-dock-brief">
-              <span class="hud-dock-kicker">${v.paused ? 'Paused — Ready for Orders' : 'Field Command'}</span>
-              <p class="hud-dock-brief-text">${escapeHtml(brief)}</p>
+              <span class="hud-dock-kicker">${v.paused ? 'Paused — Your First Orders' : 'Field Command'}</span>
+              <p class="hud-dock-brief-text">${escapeHtml(brief)} Select a blue regiment, then tap open ground to move or an enemy to attack. Press Resume when your plan is set.</p>
             </div>
             <div class="hud-dock-hint">
-              <span>Tap a <strong>blue card</strong> to command · Drag to pan · Pinch/wheel to zoom</span>
+              <span><strong>Move:</strong> select blue, tap ground · <strong>Attack:</strong> select blue, tap red · <strong>View:</strong> drag to pan, wheel/pinch to zoom</span>
             </div>
           </div>
         `;
@@ -429,6 +429,46 @@ export function mount(v, send) {
               </div>
             </article>
           </div>
+          <section class="hud-field-manual" aria-labelledby="hud-manual-title">
+            <div class="hud-manual-intro">
+              <span class="hud-modal-kicker">Field Manual</span>
+              <h2 class="hud-manual-title" id="hud-manual-title">Read the ground. Shape the fight.</h2>
+              <p>Card War is a real-time command game. Your unit cards are regiments on the map: issue an order, watch the battle unfold, and adjust before morale breaks.</p>
+            </div>
+            <div class="hud-manual-grid">
+              <article class="hud-manual-panel">
+                <h3>How to play</h3>
+                <ol>
+                  <li><b>Choose a blue regiment.</b> Tap its card or banner to inspect strength, morale, range, speed, and ground.</li>
+                  <li><b>Give an order.</b> Tap open ground to move, or tap a red regiment to attack. Orders execute while the clock runs.</li>
+                  <li><b>Control the tempo.</b> Resume or pause at any time; use 2× speed for a settled maneuver. Fit recenters the whole field.</li>
+                  <li><b>Keep your force together.</b> Hold a line, withdraw a threatened unit, and use your commander’s Rally when nearby morale needs a lift.</li>
+                </ol>
+              </article>
+              <article class="hud-manual-panel">
+                <h3>Know your cards</h3>
+                <div class="hud-card-legend">
+                  <div><span class="hud-mini-card is-line" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 5 25 10v12l-9 5-9-5V10z"/><path d="M16 9v14M11 12l10 8M21 12l-10 8"/></svg></span><p><b>Line infantry</b><small>Reliable center; hold ground and trade volleys.</small></p></div>
+                  <div><span class="hud-mini-card is-light" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m7 24 6-16 12 16zM12 19h8M16 8v16"/></svg></span><p><b>Light infantry</b><small>Fast, long-ranged skirmishers; use cover and flanks.</small></p></div>
+                  <div><span class="hud-mini-card is-gren" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 5 26 15 16 27 6 15zM12 15h8M16 11v9"/></svg></span><p><b>Grenadiers</b><small>Powerful at close range; protect them on the approach.</small></p></div>
+                  <div><span class="hud-mini-card is-horse" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 22h15l5-7-4-7-6 4-5-1-4 5zM10 22l-2 5m10-5 2 5m-8-12 5 3"/></svg></span><p><b>Cavalry</b><small>Speed wins flanks. Arm Raid, then tap an enemy supply line.</small></p></div>
+                  <div><span class="hud-mini-card is-gun" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="m6 13 17-5 2 5-17 5zM10 18l-3 8m12-9 4 8M8 26h17"/></svg></span><p><b>Field artillery</b><small>Longest range, slow reload, and vulnerable if caught nearby.</small></p></div>
+                  <div><span class="hud-mini-card is-cmd" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 5 25 10v12l-9 5-9-5V10zM16 11v10m-5-5h10"/></svg></span><p><b>Commander</b><small>Keep close to the line; select it and use Rally when ready.</small></p></div>
+                </div>
+              </article>
+              <article class="hud-manual-panel">
+                <h3>Terrain &amp; battle rules</h3>
+                <ul>
+                  <li><b>High ground</b> improves defence. <b>Woods</b> provide cover and block line of sight.</li>
+                  <li><b>Roads</b> speed movement. <b>Rivers</b> are barriers; cross at marked fords and expect a chokepoint.</li>
+                  <li><b>Towns</b> are objectives and strong defensive positions. Routes around them can open a flank.</li>
+                  <li>Units fire automatically at enemies in range when able. Artillery reaches farthest; cavalry moves fastest.</li>
+                  <li>Losses and pressure damage morale. Routed regiments leave the fight; a broken army can concede the battle.</li>
+                  <li>Win by destroying or routing the opposing force. Campaign victories persist in this browser.</li>
+                </ul>
+              </article>
+            </div>
+          </section>
         </div>
       `;
       return;

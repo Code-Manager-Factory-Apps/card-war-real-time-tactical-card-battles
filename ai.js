@@ -6,9 +6,9 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const alive = u => u && !u.routed && u.men > 0;
 const isGun = u => u.type === 'gun';
-const isHorse = u => u.type === 'horse';
+const isHorse = u => u.type === 'horse' || u.type === 'heavy';
 const isCommander = u => u.type === 'cmd';
-const isRanged = u => u.type === 'gun' || u.type === 'light' || u.type === 'gren';
+const isRanged = u => isGun(u) || ['line', 'light', 'gren'].includes(u.type);
 const keyOf = u => `${u.id}`;
 
 function hash(text) {
@@ -104,7 +104,7 @@ function unitPlan(plan, u) {
 
 function targetScore(u, e, plan, terrain) {
   const d = dist(u, e);
-  const maxRange = Math.max(112, Number(u.range) || 0);
+  const maxRange = Math.max(112, types[u.type].range);
   const startingStrength = Number(e.maxMen) || Number(types?.[e.type]?.men) || Number(e.men) || 1;
   const weak = 1 - clamp((Number(e.men) || 0) / Math.max(1, startingStrength), 0, 1);
   const shaken = (100 - (Number(e.morale) || 0)) / 100;
@@ -113,7 +113,7 @@ function targetScore(u, e, plan, terrain) {
   const flankDistance = d + (e.facing === undefined ? 0 : flankCost(u, e, plan));
   let pathPenalty = 0;
   if (terrain && route(terrain, u, e).length === 0 && ground(terrain, e.x, e.y) === 'water') pathPenalty = 1000;
-  return d * (isHorse(u) ? 0.65 : 1) + flankDistance * plan.flankBias * 0.14 - weak * 72 - shaken * 38 - gunBonus * 120 - commanderBonus * 48 + pathPenalty;
+  return (isRanged(u) && d <= maxRange && visible(terrain, u, e) ? -100 : 0) + d * (isHorse(u) ? 0.65 : 1) + flankDistance * plan.flankBias * 0.14 - weak * 72 - shaken * 38 - gunBonus * 120 - commanderBonus * 48 + pathPenalty;
 }
 
 function flankCost(u, e, plan) {
@@ -147,10 +147,11 @@ function issue(s, u, verb, arg) {
 
 function travelPoint(terrain, from, destination) {
   if (!terrain) return destination;
-  const waypoints = route(terrain, from, destination);
-  // River routes return ford waypoints. Move to the first one, then let the next
-  // AI pass issue the next leg once the unit has reached it.
-  return waypoints?.length ? waypoints[0] : destination;
+  // The engine follows the complete ford route for a move order.
+  return ground(terrain, destination.x, destination.y) === 'water'
+    ? { x: terrain.river, y: terrain.fords.reduce((a, b) =>
+        Math.abs(a - destination.y) <= Math.abs(b - destination.y) ? a : b) }
+    : destination;
 }
 
 function pointAhead(u, plan, scale = 1) {
@@ -180,10 +181,7 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
   const morale = Number(u.morale) || 0;
   const currentTarget = enemies.find(e => e.id === u.target && alive(e));
 
-  // Retreating and raid commitments survive routine re-planning. Rally order is
-  // also left alone until morale has actually recovered.
   if (u.order === 'withdraw') return;
-  if (u.order === 'rally' && morale < 72) return;
   if (hasActiveRaid(u, enemies)) return;
 
   if (morale < 22 && !u.routed) {
@@ -191,15 +189,6 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
     info.rethinkAt = now + 5;
     return;
   }
-  if (morale < 55 && !isCommander(u)) {
-    const commander = friends.filter(a => alive(a) && isCommander(a) && near(a, u, 260)).sort((a, b) => dist(a, u) - dist(b, u))[0];
-    if (commander && now >= info.rethinkAt) {
-      issue(s, u, 'rally');
-      info.rethinkAt = now + 4;
-      return;
-    }
-  }
-
   // A reserve first occupies a useful landmark. Once threatened or the battle
   // has lasted twelve seconds, it commits toward a flank or weak target.
   if (info.reserve && !info.assigned) {
@@ -219,7 +208,7 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
     return;
   }
   const d = dist(u, target);
-  const reach = Math.max(112, Number(u.range) || 0);
+  const reach = Math.max(112, types[u.type].range);
   const gun = isGun(u);
   const commander = isCommander(u);
   const canSee = !visible || visible(terrain, u, target);
@@ -239,8 +228,8 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
   }
 
   if (commander) {
-    const shaken = friends.filter(a => alive(a) && !isCommander(a) && a.morale < 68 && near(a, u, 280));
-    if (shaken.length && u.order !== 'rally') { issue(s, u, 'rally'); return; }
+    const shaken = friends.filter(a => a.men > 0 && !isCommander(a) && a.morale < 68 && near(a, u, 240));
+    if (shaken.length && !u._rallyCool) { issue(s, u, 'rally'); return; }
     const escort = friends.filter(a => alive(a) && !isCommander(a) && near(a, u, 260)).length;
     if (escort < 1 && now >= info.rethinkAt) {
       const guard = friends.filter(a => alive(a) && !isCommander(a)).sort((a, b) => dist(a, u) - dist(b, u))[0];
@@ -251,8 +240,8 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
     return;
   }
 
-  const closeEnough = d <= Math.max(reach * (isRanged ? 0.84 : 1.05), 112);
-  if (closeEnough && canSee) {
+  const closeEnough = d <= Math.max(reach * (isRanged(u) ? 1 : 1.05), 112);
+  if ((closeEnough && canSee) || (isHorse(u) && d < 250)) {
     if (isHorse(u) && d < 160 && target.type === 'gun') {
       if (u.order !== 'raid' || u.target !== target.id) issue(s, u, 'raid', target.id);
     } else if (isHorse(u) && d < 250 && (target.morale < 62 || target.men < 65)) {
@@ -263,7 +252,7 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
 
   // Light troops keep a little standoff distance; mounted troops use the chosen
   // flank lane, while the line advances in a broad, randomized front.
-  const standoff = u.type === 'light' ? Math.max(170, reach * 0.72) : 112;
+  const standoff = gun ? reach * 0.78 : u.type === 'light' ? Math.max(170, reach * 0.72) : 112;
   let destination;
   if (isHorse(u) && plan.flankBias > 0.35) {
     const side = { x: -plan.forward.y * info.flank, y: plan.forward.x * info.flank };
@@ -271,7 +260,7 @@ function actUnit(s, u, plan, friends, enemies, terrain) {
   } else {
     const dx = u.x - target.x; const dy = u.y - target.y; const mag = Math.hypot(dx, dy) || 1;
     destination = { x: target.x + dx / mag * standoff, y: target.y + dy / mag * standoff };
-    if (isRanged) { destination.x += plan.forward.x * info.lane * 0.28; destination.y += plan.forward.y * info.lane * 0.28; }
+    if (isRanged(u)) { destination.x += plan.forward.x * info.lane * 0.28; destination.y += plan.forward.y * info.lane * 0.28; }
   }
   destination.x = clamp(destination.x, 36, 1164);
   destination.y = clamp(destination.y, 36, 764);

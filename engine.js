@@ -589,6 +589,7 @@ export function tick(s, dt) {
           }
 
           att.cool = spec.reload;
+          att.lastStrike = { x: def.x, y: def.y };
           addPending(pending, def.id, dmg, moraleShock);
 
           // Trigger cavalry raid auto-return after delivering shock blow
@@ -659,6 +660,7 @@ export function tick(s, dt) {
     }
 
     att.cool = spec.reload;
+    att.lastStrike = { x: def.x, y: def.y };
     addPending(pending, def.id, dmg, moraleShock);
   }
 
@@ -686,6 +688,8 @@ export function tick(s, dt) {
       u.path = computeWithdrawPoint(s, u);
       u._raidPhase = null;
       addLog(s, `${u.name} breaks and routs! (-${dmg})`);
+    } else {
+      addLog(s, `${u.name} loses ${dmg} ${dmg === 1 ? "soldier" : "soldiers"}`);
     }
   }
 

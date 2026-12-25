@@ -68,16 +68,6 @@ function newSeed() {
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0 || 1;
 }
 
-function fitCamera() {
-  const field = document.querySelector('#field');
-  if (!field) return;
-  const width = field.clientWidth;
-  const height = field.clientHeight;
-  v.cam.x = 600;
-  v.cam.y = 400;
-  v.cam.z = Math.min(width / 1200, height / 800) || 1;
-}
-
 function launch(battle, id, seed) {
   if (!battle) return;
   replayBattle = battle;
@@ -89,7 +79,7 @@ function launch(battle, id, seed) {
   v.paused = true;
   v.mode = 'battle';
   accumulator = 0;
-  fitCamera();
+  v.cam.fit?.();
   save();
   refresh();
 }
@@ -101,6 +91,7 @@ function freshSkirmish() {
 
 function send(action, arg) {
   if (action === 'select') {
+    v.raid = false;
     v.selected = arg ?? null;
   } else if (action === 'move') {
     if (v.s && v.selected && arg && Number.isFinite(arg.x) && Number.isFinite(arg.y)) {
@@ -140,6 +131,7 @@ function send(action, arg) {
       launch(exactSkirmish ? skirmish(v.seed) : replayBattle, v.battleId, v.seed);
     }
   } else if (action === 'next') {
+    if (v.battleId === 'skirmish') return freshSkirmish();
     const currentIndex = battles.findIndex(battle => battle.id === v.battleId);
     const next = battles[(currentIndex + 1) % battles.length];
     if (next && battles.length > 0) launch(next, next.id, newSeed());
@@ -208,7 +200,6 @@ else {
   if (initial) launch(initial, initial.id, restoredSeed);
   else freshSkirmish();
 }
-window.addEventListener('resize', fitCamera, { passive: true });
 requestAnimationFrame(frame);
 
 window.addEventListener('pagehide', () => {
