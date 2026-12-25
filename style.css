@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  --ink: #101923;
+  --paper: #fff0cd;
+  --brass: #dfb768;
+  --blue: #347bbc;
+  --red: #be4941;
+  --muted: #9eacb4;
+  --line: rgba(255, 240, 205, .14);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--ink);
+  color: var(--paper);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { min-width: 320px; background: var(--ink); }
+button { font: inherit; }
+
+#app {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-rows: 64px minmax(0, 1fr) 96px;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  background: var(--ink);
+}
+
+#top, #dock { position: relative; z-index: 3; min-width: 0; background: #121e29; }
+#top { border-bottom: 1px solid var(--line); }
+#dock { border-top: 1px solid var(--line); }
+#field { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #293a37; touch-action: none; }
+#map { display: block; width: 100%; height: 100%; outline: none; }
+#feed { position: absolute; z-index: 2; top: 12px; right: 12px; max-width: min(320px, 42vw); pointer-events: none; }
+#modal:empty { display: none; }
+#modal { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(8, 14, 20, .76); backdrop-filter: blur(7px); }
+
+@media (max-height: 500px) {
+  #app { grid-template-rows: 48px minmax(0, 1fr) 64px; }
+  #feed { top: 8px; right: 8px; }
+}
+
+@media (orientation: portrait) and (min-height: 501px) {
+  #app { grid-template-rows: 60px minmax(0, 1fr) 128px; }
+  #feed { top: 8px; right: 8px; max-width: 48vw; }
+}
